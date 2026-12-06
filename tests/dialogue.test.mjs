@@ -1,0 +1,64 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { makeDialogue, dialogueRoles, dialogueEvents } from "../dialogue.mjs";
+import { advancePotion, resolveOutcome, takeDamage } from "../mechanics.mjs";
+
+function randomFrom(seed) {
+  let state = seed >>> 0;
+  return () => { state = (state * 1664525 + 1013904223) >>> 0; return state / 2 ** 32; };
+}
+
+test("each NPC has varied, event-specific dialogue for 20 repetitions", () => {
+  let seed = 17;
+  for (const role of dialogueRoles) for (const event of dialogueEvents) {
+    const random = randomFrom(seed++);
+    const lines = Array.from({ length: 20 }, (_, i) => makeDialogue(role, event, random, i ? "previous" : "").line);
+    assert.ok(new Set(lines).size >= 5, `${role}/${event} should have at least five lines`);
+    assert.ok(lines.every(line => line.length > 20 && /[.!?]$/.test(line)), `${role}/${event} lines should be complete sentences`);
+  }
+});
+
+test("unknown dialogue never interrupts the game", () => {
+  assert.equal(makeDialogue("unknown", "meet"), null);
+  assert.equal(makeDialogue("alchemist", "unknown"), null);
+});
+
+test("repeating a line rolls a different combination", () => {
+  const random = randomFrom(32);
+  const first = makeDialogue("spirit", "attack", random).line;
+  assert.notEqual(makeDialogue("spirit", "attack", random, first).line, first);
+});
+
+test("the exit, zero health, and the clock resolve to the correct outcome", () => {
+  assert.equal(resolveOutcome(3, 1, true), "win");
+  assert.equal(resolveOutcome(0, 1, true), "health");
+  assert.equal(resolveOutcome(1, 0, true), "time");
+  assert.equal(resolveOutcome(3, 1, false), null);
+});
+
+test("damage removes one heart and blocks another hit for two seconds", () => {
+  assert.deepEqual(takeDamage(3, 0), { health: 2, invincible: 2 });
+  assert.equal(takeDamage(2, 1.9), null);
+  assert.equal(takeDamage(0, 0), null);
+});
+
+test("the potion warns for one second, shifts the player, then waits 8–12 seconds", () => {
+  const random = () => .5;
+  const warning = advancePotion({ wait: 1.5, warning: 0, effect: 0, antidote: 0 }, .5, random);
+  assert.equal(warning.warning, 1);
+  assert.equal(warning.shifted, 0);
+  const trigger = advancePotion(warning, 1, random);
+  assert.equal(trigger.warning, 0);
+  assert.equal(trigger.effect, 4);
+  assert.equal(trigger.shifted, 100);
+  assert.equal(trigger.wait, 10);
+});
+
+test("antidote suppresses potion warnings and movement until it expires", () => {
+  const safe = advancePotion({ wait: .2, warning: .8, effect: 0, antidote: 3 }, 1, () => .5);
+  assert.equal(safe.antidote, 2);
+  assert.equal(safe.warning, 0);
+  assert.equal(safe.shifted, 0);
+  const expired = advancePotion({ wait: .2, warning: 0, effect: 0, antidote: 0 }, .3, () => .5);
+  assert.equal(expired.shifted, 100);
+});
