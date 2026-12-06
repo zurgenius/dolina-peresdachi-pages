@@ -215,7 +215,7 @@ body {
 .speech {
   position:absolute;
   z-index:1;
-  top:94px;
+  bottom:58px;
   left:50%;
   transform:translateX(-50%);
   display:flex;
@@ -531,7 +531,7 @@ body {
     margin:0 4px 2px
   }
   .speech {
-    top:68px;
+    bottom:42px;
     font-size:11px
   }
   .alert {
