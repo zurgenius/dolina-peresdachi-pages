@@ -8,16 +8,15 @@ export function takeDamage(health, invincible) {
   return health <= 0 || invincible > 0 ? null : { health: health - 1, invincible: 2 };
 }
 
-export function shiftHorizontally(actor, amount, maxX, solids) {
-  const from = actor.x;
-  const to = Math.max(0, Math.min(maxX, from + amount));
-  let x = to;
-  for (const wall of solids) {
-    if (actor.y >= wall.y + wall.h || actor.y + actor.h <= wall.y) continue;
-    if (amount > 0 && from + actor.w <= wall.x && to + actor.w > wall.x) x = Math.min(x, wall.x - actor.w);
-    if (amount < 0 && from >= wall.x + wall.w && to < wall.x + wall.w) x = Math.max(x, wall.x + wall.w);
-  }
-  return x;
+export function stunNearestNpc(npcs, player, reach = 62, duration = 3) {
+  const target = npcs
+    .filter(npc => (npc.x - player.x) * player.facingX + (npc.y - player.y) * player.facingY > 0)
+    .filter(npc => Math.hypot(npc.x - player.x, npc.y - player.y) < reach)
+    .sort((a, b) => Math.hypot(a.x - player.x, a.y - player.y) - Math.hypot(b.x - player.x, b.y - player.y))[0];
+  if (!target) return null;
+  target.stun = duration;
+  target.building = null;
+  return target;
 }
 
 export function advancePotion(potion, dt, random = Math.random) {
