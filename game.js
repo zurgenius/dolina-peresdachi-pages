@@ -4,7 +4,6 @@ import { advanceBuilder, createPark, findPath, hasReachedExit, isWalkable, moveO
 import { advancePotion, resolveOutcome, stunNearestNpc, takeDamage } from "./mechanics.mjs";
 import { advanceQuest } from "./quest.mjs";
 import { normalizeGameKey } from "./input.mjs";
-import { objectivePointer } from "./navigation.mjs";
 
 const canvas = document.querySelector("#game");
 const ctx = canvas.getContext("2d", { alpha: false });
@@ -196,7 +195,7 @@ function attack() {
 function interact() {
   if (!game || game.state !== "playing") return;
   const npc = game.npcs.filter(n => distance(n, game.player) < 108).sort((a, b) => distance(a, game.player) - distance(b, game.player))[0];
-  if (!npc) { showSpeech("Полевой дневник", "Рядом никого нет. Иди к золотой стрелке и подойди к цели."); return; }
+  if (!npc) return;
   if (npc.questGiver) {
     if (advanceQuest(game.quest, game.quest.stage === "available" ? "accept" : "turn-in", npc.id)) {
       syncQuestWorld(game); updateHud();
@@ -389,23 +388,6 @@ function drawExitSign(park) {
   }
 }
 
-function drawObjectivePointer() {
-  const pointer = objectivePointer(game.park.activeGoal, camera, WIDTH, HEIGHT);
-  if (!pointer) return;
-  const label = {
-    available: "К СТАРОСТЕ", "find-elixir": "К ФЛАКОНУ · № 11",
-    "return-elixir": "К СТАРОСТЕ", complete: "К ВЫХОДУ"
-  }[game.quest.stage];
-  ctx.save(); ctx.translate(pointer.x, pointer.y); ctx.rotate(pointer.angle);
-  ctx.fillStyle = "#f4d675"; ctx.beginPath(); ctx.moveTo(13, 0); ctx.lineTo(-8, -8); ctx.lineTo(-5, 0); ctx.lineTo(-8, 8); ctx.closePath(); ctx.fill(); ctx.restore();
-  ctx.font = "bold 10px system-ui"; ctx.textAlign = "center";
-  const width = ctx.measureText(label).width + 16, left = clamp(pointer.x - width / 2, 8, WIDTH - width - 8);
-  const top = clamp(pointer.y + 12, 142, HEIGHT - 42);
-  ctx.fillStyle = "#17211eef"; ctx.fillRect(left, top, width, 20);
-  ctx.strokeStyle = "#f4d675"; ctx.lineWidth = 1; ctx.strokeRect(left + .5, top + .5, width - 1, 19);
-  ctx.fillStyle = "#fff0b0"; ctx.fillText(label, left + width / 2, top + 14); ctx.textAlign = "left";
-}
-
 function render() {
   if (!ctx) return;
   if (!game) { drawGround(previewPark); drawTrees(previewPark); return; }
@@ -415,7 +397,6 @@ function render() {
   drawExitSign(park); drawPickup(); drawQuestItem();
   for (const npc of game.npcs) drawCharacter(npc, npc.role);
   drawCharacter(game.player, "player");
-  drawObjectivePointer();
   if (game.attack > 0) {
     ctx.strokeStyle = `rgba(222,246,156,${game.attack / .35})`; ctx.lineWidth = 3; ctx.beginPath();
     const x = game.player.x - camera.x + game.player.facingX * 28, y = game.player.y - camera.y + game.player.facingY * 28;
