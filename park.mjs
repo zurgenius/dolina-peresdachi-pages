@@ -89,6 +89,7 @@ export function createPark() {
   const start = { x: 4, y: 25 }, exit = { x: 58, y: 19 };
   for (const p of [start, landmarks.questGiver, landmarks.picnic5, landmarks.picnic11, landmarks.streamSign]) if (terrain[p.y]?.[p.x] === 3 || terrain[p.y]?.[p.x] === 8) terrain[p.y][p.x] = 0;
   const gate = [18, 19, 20].map(y => ({ x: 56, y }));
+  for (const { y } of gate) for (let x = 55; x <= 56; x++) terrain[y][x] = 5;
   for (let x = 0; x < COLS; x++) { terrain[0][x] = 8; terrain[ROWS - 1][x] = 8; }
   for (let y = 0; y < ROWS; y++) { terrain[y][0] = 8; terrain[y][COLS - 1] = 8; }
   const trees = [];
