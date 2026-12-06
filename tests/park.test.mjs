@@ -72,3 +72,11 @@ test("movement follows bridges, stops at riverbanks, and stays within the park",
   moveOnPark(park, edge, -400, -400);
   assert.ok(edge.x > TILE && edge.y > TILE);
 });
+
+test("a large potion-like displacement cannot tunnel through a tree", () => {
+  const park = createPark();
+  const actor = { x: 17.5 * TILE, y: 2.5 * TILE };
+  assert.equal(park.terrain[2][18], 3, "the test target is a tree");
+  moveOnPark(park, actor, 100, 0);
+  assert.ok(actor.x < 18 * TILE, "movement must stop before the tree even when the displacement is large");
+});

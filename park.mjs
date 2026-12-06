@@ -69,10 +69,17 @@ export function findPath(park, from, to) {
 
 export function moveOnPark(park, actor, dx, dy, radius = 10) {
   const fits = (x, y) => [[-radius, -radius], [radius, -radius], [-radius, radius], [radius, radius]].every(([ox, oy]) => isWalkable(park, (x + ox) / TILE, (y + oy) / TILE));
-  const x = actor.x + dx;
-  if (fits(x, actor.y)) actor.x = x;
-  const y = actor.y + dy;
-  if (fits(actor.x, y)) actor.y = y;
+  const moveAxis = (axis, amount) => {
+    const steps = Math.max(1, Math.ceil(Math.abs(amount) / (TILE / 4)));
+    for (let i = 0; i < steps; i++) {
+      const x = actor.x + (axis === "x" ? amount / steps : 0);
+      const y = actor.y + (axis === "y" ? amount / steps : 0);
+      if (!fits(x, y)) break;
+      actor.x = x; actor.y = y;
+    }
+  };
+  moveAxis("x", dx);
+  moveAxis("y", dy);
   return actor;
 }
 
