@@ -1,5 +1,5 @@
 import { makeDialogue } from "./dialogue.mjs";
-import { advancePotion, resolveOutcome, takeDamage } from "./mechanics.mjs";
+import { advancePotion, resolveOutcome, shiftHorizontally, takeDamage } from "./mechanics.mjs";
 
 const canvas = document.querySelector("#game");
 const ctx = canvas.getContext("2d");
@@ -94,10 +94,7 @@ function update(dt) {
 
   const p = game.player;
   if (potion.shifted) {
-    p.x = clamp(p.x + potion.shifted, 0, WORLD - p.w);
-    for (const wall of [...game.blocks, ...game.platforms]) if (overlaps(p, wall)) {
-      p.x = potion.shifted > 0 ? wall.x - p.w : wall.x + wall.w;
-    }
+    p.x = shiftHorizontally(p, potion.shifted, WORLD - p.w, [...game.blocks, ...game.platforms]);
     p.vx = 0;
   }
   const axis = (keys.has("arrowright") || keys.has("d") ? 1 : 0) - (keys.has("arrowleft") || keys.has("a") ? 1 : 0);

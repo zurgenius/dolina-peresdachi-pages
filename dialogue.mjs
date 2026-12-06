@@ -28,9 +28,9 @@ const voices = {
 };
 
 const starts = {
-  meet: ["Осторожнее", "Слышь-ка", "Добрый вечер", "Похоже", "Вот уж не думал", "Тихонько"],
-  request: ["Выручи на минутку", "Есть небольшая просьба", "Будь добр", "Поможешь", "Если не спешишь", "Послушай"],
-  attack: ["Ай", "Вот это вспышка", "Попал прямо в цель", "Ничего себе заряд", "Ладно, принято", "Запишу в журнал"]
+  meet: ["Слушай,", "Вот что скажу:", "Запомни:", "На всякий случай напомню:", "Кстати,", "Между нами говоря,"],
+  request: ["Выручи на минутку:", "Есть небольшая просьба:", "Будь добр,", "Если не трудно,", "Помоги с делом:", "Нужна твоя помощь:"],
+  attack: ["Ай,", "Вот это вспышка:", "Попал прямо в цель:", "Ничего себе заряд:", "Ладно, принято:", "Запишу в журнал:"]
 };
 
 const endings = {
@@ -46,7 +46,8 @@ export function makeDialogue(role, event, random = Math.random, previous = "") {
   if (!voice || !starts[event] || !voice[event]) return null;
   let line = previous;
   for (let i = 0; i < 8 && line === previous; i++) {
-    line = `${pick(starts[event], random)}: ${pick(voice[event], random)}. ${pick(endings[event], random)}.`;
+    const ending = pick(endings[event], random);
+    line = `${pick(starts[event], random)} ${pick(voice[event], random)}. ${ending[0].toUpperCase()}${ending.slice(1)}.`;
   }
   return { name: pick(voice.titles, random), line };
 }

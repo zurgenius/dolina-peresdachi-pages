@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { makeDialogue, dialogueRoles, dialogueEvents } from "../dialogue.mjs";
-import { advancePotion, resolveOutcome, takeDamage } from "../mechanics.mjs";
+import { advancePotion, resolveOutcome, shiftHorizontally, takeDamage } from "../mechanics.mjs";
 
 function randomFrom(seed) {
   let state = seed >>> 0;
@@ -15,6 +15,7 @@ test("each NPC has varied, event-specific dialogue for 20 repetitions", () => {
     const lines = Array.from({ length: 20 }, (_, i) => makeDialogue(role, event, random, i ? "previous" : "").line);
     assert.ok(new Set(lines).size >= 5, `${role}/${event} should have at least five lines`);
     assert.ok(lines.every(line => line.length > 20 && /[.!?]$/.test(line)), `${role}/${event} lines should be complete sentences`);
+    assert.ok(lines.every(line => line.split(". ").every(sentence => sentence[0] === sentence[0].toUpperCase())), `${role}/${event} sentence starts should be capitalized`);
   }
 });
 
@@ -42,6 +43,16 @@ test("damage removes one heart and blocks another hit for two seconds", () => {
   assert.equal(takeDamage(0, 0), null);
 });
 
+test("potion displacement stops at thin walls and respects the level boundaries", () => {
+  const actor = { x: 100, y: 10, w: 20, h: 20 };
+  const wall = { x: 180, y: 0, w: 2, h: 80 };
+  assert.equal(shiftHorizontally(actor, 125, 500, [wall]), 160);
+  assert.equal(shiftHorizontally({ ...actor, x: 300 }, -125, 500, [wall]), 182);
+  assert.equal(shiftHorizontally({ ...actor, y: 100 }, 125, 500, [wall]), 225);
+  assert.equal(shiftHorizontally({ ...actor, x: 480 }, 125, 500, []), 500);
+  assert.equal(shiftHorizontally({ ...actor, x: 10 }, -125, 500, []), 0);
+});
+
 test("the potion warns for one second, shifts the player, then waits 8–12 seconds", () => {
   const random = () => .5;
   const warning = advancePotion({ wait: 1.5, warning: 0, effect: 0, antidote: 0 }, .5, random);
@@ -61,4 +72,17 @@ test("antidote suppresses potion warnings and movement until it expires", () => 
   assert.equal(safe.shifted, 0);
   const expired = advancePotion({ wait: .2, warning: 0, effect: 0, antidote: 0 }, .3, () => .5);
   assert.equal(expired.shifted, 100);
+});
+
+test("potion impulses recur 8–12 seconds apart, including the four-second effect", () => {
+  const random = () => .25;
+  let elapsed = 0;
+  let potion = advancePotion({ wait: .1, warning: .1, effect: 0, antidote: 0 }, .1, random);
+  assert.equal(potion.effect, 4);
+  potion = { ...potion, shifted: 0 };
+  while (potion.shifted === 0) {
+    potion = advancePotion(potion, 1, random);
+    elapsed++;
+  }
+  assert.ok(elapsed >= 8 && elapsed <= 12);
 });
