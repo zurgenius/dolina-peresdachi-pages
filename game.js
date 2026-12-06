@@ -3,6 +3,7 @@ import { createRunState, HEIGHT, syncQuestWorld, TILE, WIDTH, WORLD_HEIGHT, WORL
 import { advanceBuilder, createPark, findPath, isWalkable, moveOnPark } from "./park.mjs";
 import { advancePotion, resolveOutcome, stunNearestNpc, takeDamage } from "./mechanics.mjs";
 import { advanceQuest } from "./quest.mjs";
+import { normalizeGameKey } from "./input.mjs";
 
 const canvas = document.querySelector("#game");
 const ctx = canvas.getContext("2d", { alpha: false });
@@ -412,7 +413,7 @@ function frame(time) {
 }
 
 window.addEventListener("keydown", event => {
-  const key = event.key.toLowerCase();
+  const key = normalizeGameKey(event);
   if ([" ", "arrowup", "arrowdown", "arrowleft", "arrowright"].includes(key)) event.preventDefault();
   keys.add(key);
   if (!event.repeat && key === "j") attack();
@@ -420,7 +421,7 @@ window.addEventListener("keydown", event => {
   if (!event.repeat && key === " ") dash();
   if (!event.repeat && key === "enter" && !game) reset();
 });
-window.addEventListener("keyup", event => keys.delete(event.key.toLowerCase()));
+window.addEventListener("keyup", event => keys.delete(normalizeGameKey(event)));
 window.addEventListener("blur", () => keys.clear());
 ui.start.addEventListener("click", reset); ui.restart.addEventListener("click", reset);
 new ResizeObserver(resize).observe(canvas); resize(); requestAnimationFrame(frame);
