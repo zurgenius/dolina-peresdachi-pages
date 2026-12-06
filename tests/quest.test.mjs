@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { advanceQuest } from "../quest.mjs";
 import { createRunState, syncQuestWorld } from "../game-state.mjs";
-import { findPath, moveOnPark, TILE } from "../park.mjs";
+import { findPath, hasReachedExit, moveOnPark, TILE } from "../park.mjs";
 
 function walkTo(park, actor, target) {
   const route = findPath(park, { x: actor.x / TILE, y: actor.y / TILE }, target);
@@ -62,5 +62,5 @@ test("the complete pickup, return, and exit route works with real park collision
   assert.deepEqual(game.park.activeGoal, exit);
   walkTo(game.park, game.player, exit);
   assert.equal(game.quest.stage, "complete");
-  assert.ok(game.player.x > (exit.x + .3) * TILE);
+  assert.equal(hasReachedExit(game.park, game.player), true);
 });

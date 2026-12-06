@@ -115,7 +115,7 @@ export function isWalkable(park, x, y) {
 
 export function hasReachedExit(park, player) {
   const col = Math.floor(player.x / TILE), row = Math.floor(player.y / TILE);
-  return park.exitUnlocked && col >= park.exit.x && Math.abs(row - park.exit.y) <= 1;
+  return park.exitUnlocked && col >= park.exit.x - 1 && Math.abs(row - park.exit.y) <= 1;
 }
 
 export function findPath(park, from, to) {
