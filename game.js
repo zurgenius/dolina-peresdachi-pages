@@ -15,7 +15,7 @@ let game, camera = 0, lastTime = 0, foliage = [];
 function reset() {
   game = {
     state: "playing", elapsed: 0, time: 120, health: 3, invincible: 0, antidote: 0,
-    potionWait: rand(8, 12), warning: 0, potionEffect: 0, potionShift: 0, attack: 0, sparks: [],
+    potionWait: rand(8, 12), warning: 0, potionEffect: 0, attack: 0, sparks: [],
     player: { x: 60, y: FLOOR - 54, w: 30, h: 54, vx: 0, vy: 0, facing: 1, grounded: true, walk: 0 },
     platforms: [box(550, 350, 190, 18), box(1165, 370, 150, 18), box(1795, 345, 180, 18)],
     blocks: [box(410, FLOOR - 58, 56, 58), box(756, FLOOR - 42, 48, 42), box(868, FLOOR - 40, 82, 40), box(1400, FLOOR - 66, 58, 66), box(1680, FLOOR - 48, 48, 48), box(1980, FLOOR - 50, 70, 50)],
@@ -89,11 +89,17 @@ function update(dt) {
   if (game.speechLife > 0 && (game.speechLife -= dt) <= 0) ui.speech.hidden = true;
   const potion = advancePotion({ antidote: game.antidote, effect: game.potionEffect, wait: game.potionWait, warning: game.warning }, dt);
   game.antidote = potion.antidote; game.potionEffect = potion.effect; game.potionWait = potion.wait; game.warning = potion.warning;
-  if (potion.shifted) game.player.vx += potion.shifted * 1.2;
   if (game.warning > 0) { ui.alert.hidden = false; ui.alert.textContent = "Эликсир зашевелился. Держи равновесие!"; }
   else ui.alert.hidden = true;
 
   const p = game.player;
+  if (potion.shifted) {
+    p.x = clamp(p.x + potion.shifted, 0, WORLD - p.w);
+    for (const wall of [...game.blocks, ...game.platforms]) if (overlaps(p, wall)) {
+      p.x = potion.shifted > 0 ? wall.x - p.w : wall.x + wall.w;
+    }
+    p.vx = 0;
+  }
   const axis = (keys.has("arrowright") || keys.has("d") ? 1 : 0) - (keys.has("arrowleft") || keys.has("a") ? 1 : 0);
   if (axis) p.facing = axis;
   p.vx = axis * 235 + (p.vx - axis * 235) * Math.min(1, dt * (axis ? 9 : 11));
