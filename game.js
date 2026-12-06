@@ -1,11 +1,12 @@
 import { makeDialogue } from "./dialogue.mjs";
-import { createRunState, HEIGHT, TILE, WIDTH, WORLD_HEIGHT, WORLD_WIDTH } from "./game-state.mjs";
+import { createRunState, HEIGHT, syncQuestWorld, TILE, WIDTH, WORLD_HEIGHT, WORLD_WIDTH } from "./game-state.mjs";
 import { advanceBuilder, createPark, findPath, isWalkable, moveOnPark } from "./park.mjs";
 import { advancePotion, resolveOutcome, stunNearestNpc, takeDamage } from "./mechanics.mjs";
+import { advanceQuest } from "./quest.mjs";
 
 const canvas = document.querySelector("#game");
 const ctx = canvas.getContext("2d", { alpha: false });
-const ui = Object.fromEntries(["hud", "intro", "ending", "start", "restart", "health", "timer", "potion", "progress", "alert", "speech", "speech-name", "speech-text", "end-kicker", "end-title", "end-copy"].map(id => [id, document.getElementById(id)]));
+const ui = Object.fromEntries(["hud", "intro", "ending", "start", "restart", "health", "timer", "potion", "progress", "quest-objective", "alert", "speech", "speech-name", "speech-text", "end-kicker", "end-title", "end-copy"].map(id => [id, document.getElementById(id)]));
 const keys = new Set();
 const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
 const rand = (min, max) => min + Math.random() * (max - min);
@@ -38,6 +39,12 @@ function updateHud() {
   const seconds = Math.max(0, Math.ceil(game.time));
   ui.timer.textContent = `${String(Math.floor(seconds / 60)).padStart(2, "0")}:${String(seconds % 60).padStart(2, "0")}`;
   ui.progress.style.width = `${clamp((game.player.x / (WORLD_WIDTH - TILE)) * 100, 0, 100)}%`;
+  ui["quest-objective"].textContent = {
+    available: "Найди старосту и нажми E",
+    "find-elixir": "Найди флакон у пикника № 11",
+    "return-elixir": "Верни флакон старосте",
+    complete: "Выход открыт · на Пролетарский →"
+  }[game.quest.stage];
   const potion = ui.potion, label = potion.lastElementChild;
   potion.classList.remove("warning", "active", "antidote");
   if (game.antidote > 0) { potion.classList.add("antidote"); label.textContent = `Противоядие · ${Math.ceil(game.antidote)} с`; }
@@ -81,6 +88,13 @@ function damage() {
 
 function distance(a, b) { return Math.hypot(a.x - b.x, a.y - b.y); }
 
+function showSpeech(name, line) {
+  ui["speech-name"].textContent = name;
+  ui["speech-text"].textContent = line;
+  ui.speech.hidden = false;
+  game.speechLife = 4;
+}
+
 function selectTarget(npc, playerCell, dt) {
   npc.wanderWait = Math.max(0, npc.wanderWait - dt);
   npc.routeWait = (npc.routeWait || 0) - dt;
@@ -93,8 +107,8 @@ function selectTarget(npc, playerCell, dt) {
   }
   if (npc.wanderWait <= 0 || !npc.route?.length) {
     for (let attempt = 0; attempt < 20; attempt++) {
-      const cell = { x: 2 + Math.floor(Math.random() * 46), y: 2 + Math.floor(Math.random() * 32) };
-      if (!isWalkable(game.park, cell.x + .5, cell.y + .5)) continue;
+      const cell = { x: 2 + Math.floor(Math.random() * 53), y: 15 + Math.floor(Math.random() * 30) };
+      if (![0, 1, 4].includes(game.park.terrain[cell.y]?.[cell.x]) || !isWalkable(game.park, cell.x + .5, cell.y + .5)) continue;
       const route = findPath(game.park, { x: npc.x / TILE, y: npc.y / TILE }, cell);
       if (route?.length > 2) { npc.target = cell; npc.route = route; npc.wanderWait = rand(2, 6); break; }
     }
@@ -107,19 +121,21 @@ function updateNpc(npc, dt) {
   if (npc.stun > 0) return;
   if (distance(npc, game.player) < 200) speak(npc, "meet");
   const playerCell = { x: game.player.x / TILE, y: game.player.y / TILE };
-  const obstacle = advanceBuilder(game.park, npc, playerCell, dt);
-  if (obstacle) speak(npc, "build", obstacle.type === "ward" ? "метку" : "лавку");
-  selectTarget(npc, playerCell, dt);
-  const route = npc.route;
-  if (route?.length > 1) {
-    const waypoint = route[1];
-    const tx = (waypoint.x + .5) * TILE, ty = (waypoint.y + .5) * TILE;
-    const dx = tx - npc.x, dy = ty - npc.y, length = Math.hypot(dx, dy);
-    if (length < 5) npc.route.shift();
-    else {
-      const vx = dx / length * npc.speed * dt, vy = dy / length * npc.speed * dt;
-      moveOnPark(game.park, npc, vx, vy, npc.radius);
-      if (Math.abs(vx) > .01) npc.facingX = Math.sign(vx);
+  if (!npc.questGiver) {
+    const obstacle = advanceBuilder(game.park, npc, playerCell, dt, Math.random, game.park.activeGoal, game.npcs.filter(other => other !== npc));
+    if (obstacle) speak(npc, "build", obstacle.type === "ward" ? "метку" : "лавку");
+    selectTarget(npc, playerCell, dt);
+    const route = npc.route;
+    if (route?.length > 1) {
+      const waypoint = route[1];
+      const tx = (waypoint.x + .5) * TILE, ty = (waypoint.y + .5) * TILE;
+      const dx = tx - npc.x, dy = ty - npc.y, length = Math.hypot(dx, dy);
+      if (length < 5) npc.route.shift();
+      else {
+        const vx = dx / length * npc.speed * dt, vy = dy / length * npc.speed * dt;
+        moveOnPark(game.park, npc, vx, vy, npc.radius);
+        if (Math.abs(vx) > .01) npc.facingX = Math.sign(vx);
+      }
     }
   }
   if (distance(npc, game.player) < npc.radius + game.player.radius + 2) damage();
@@ -148,6 +164,13 @@ function update(dt) {
   if (potion.shifted) moveOnPark(game.park, player, Math.sign(potion.shifted) * (75 + Math.random() * 45), 0, player.radius);
 
   for (const npc of game.npcs) updateNpc(npc, dt);
+  const questItem = game.questItem;
+  if (!questItem.taken && game.quest.stage === "find-elixir" && Math.hypot(questItem.x - player.x, questItem.y - player.y) < 24) {
+    questItem.taken = true;
+    advanceQuest(game.quest, "collect");
+    syncQuestWorld(game); updateHud();
+    showSpeech("Полевой дневник", "Флакон найден. Теперь нужно отнести его старосте.");
+  }
   const item = game.antidoteItem;
   if (!item.taken && Math.hypot(item.x - player.x, item.y - player.y) < 24) {
     item.taken = true; game.antidote = 15; game.warning = 0; game.potionEffect = 0; ui.alert.hidden = true;
@@ -171,8 +194,22 @@ function attack() {
 
 function interact() {
   if (!game || game.state !== "playing") return;
-  const npc = game.npcs.find(n => distance(n, game.player) < 108);
-  if (npc) speak(npc, "request");
+  const npc = game.npcs.filter(n => distance(n, game.player) < 108).sort((a, b) => distance(a, game.player) - distance(b, game.player))[0];
+  if (!npc) return;
+  if (npc.questGiver) {
+    if (advanceQuest(game.quest, game.quest.stage === "available" ? "accept" : "turn-in", npc.id)) {
+      syncQuestWorld(game); updateHud();
+      showSpeech("Староста Илья", game.quest.stage === "find-elixir"
+        ? "Экспериментальный флакон у места для пикника № 11. Принеси его сюда, и я открою выход к проспекту."
+        : "Флакон цел. Заслон снят — теперь можно идти к Пролетарскому проспекту.");
+    } else if (game.quest.stage === "return-elixir") {
+      showSpeech("Староста Илья", "Ты нашёл флакон. Подойди ко мне и нажми E, чтобы передать его.");
+    } else if (game.quest.stage === "find-elixir") {
+      showSpeech("Староста Илья", "Пикник № 11 — на южной стороне Чертановки. Ищи там флакон.");
+    } else showSpeech("Староста Илья", "Хорошая работа. Выход на восточной стороне парка.");
+    return;
+  }
+  speak(npc, "request");
 }
 
 function dash() { if (game?.state === "playing") game.player.dash = .22; }
@@ -185,37 +222,80 @@ function resize() {
 }
 
 function drawGround(park) {
-  ctx.fillStyle = "#38583e"; ctx.fillRect(0, 0, WIDTH, HEIGHT);
+  ctx.fillStyle = "#4b514d"; ctx.fillRect(0, 0, WIDTH, HEIGHT);
   const x0 = Math.max(0, Math.floor(camera.x / TILE)), y0 = Math.max(0, Math.floor(camera.y / TILE));
   const x1 = Math.min(park.terrain[0].length, Math.ceil((camera.x + WIDTH) / TILE)), y1 = Math.min(park.terrain.length, Math.ceil((camera.y + HEIGHT) / TILE));
   for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) {
     const px = Math.round(x * TILE - camera.x), py = Math.round(y * TILE - camera.y), type = park.terrain[y][x];
-    ctx.fillStyle = (x * 13 + y * 7) % 5 ? "#426443" : "#456846"; ctx.fillRect(px, py, TILE, TILE);
-    if ((x * 11 + y * 19) % 17 === 0) { ctx.fillStyle = "#93a45c"; ctx.fillRect(px + (x % 17), py + (y % 19), 2, 2); }
-    if (type === 1) {
-      ctx.fillStyle = "#b5a579"; ctx.fillRect(px, py, TILE, TILE);
-      ctx.fillStyle = "#c5b689"; if (x % 2) ctx.fillRect(px + 3, py + 6, 5, 2); if (y % 2) ctx.fillRect(px + 18, py + 24, 6, 2);
-      ctx.strokeStyle = "#988c68"; ctx.lineWidth = 1; ctx.strokeRect(px + .5, py + .5, TILE - 1, TILE - 1);
-    } else if (type === 2) {
-      ctx.fillStyle = "#2f7180"; ctx.fillRect(px, py, TILE, TILE);
-      ctx.fillStyle = "#65aab0"; ctx.fillRect(px + 4 + ((x + y) % 8), py + 8 + (y % 6), 10, 2); ctx.fillRect(px + 17, py + 23, 7, 2);
-      ctx.fillStyle = "#204f61"; ctx.fillRect(px + 1, py + 29, 30, 3);
-    } else if (type === 4) {
-      ctx.fillStyle = "#9a7652"; ctx.fillRect(px, py, TILE, TILE);
-      ctx.fillStyle = "#d0ad77"; ctx.fillRect(px + 2, py + 5, 28, 4); ctx.fillRect(px + 2, py + 14, 28, 4); ctx.fillRect(px + 2, py + 23, 28, 4);
-      ctx.fillStyle = "#624d39"; ctx.fillRect(px + 3, py, 3, TILE); ctx.fillRect(px + 26, py, 3, TILE);
+    if (type === 7 || type === 8) {
+      ctx.fillStyle = type === 8 ? "#77766f" : "#666b65"; ctx.fillRect(px, py, TILE, TILE);
+      if (type === 7 && (x + y) % 3 === 0) { ctx.fillStyle = "#85857d"; ctx.fillRect(px + 5, py + 8, 2, 2); ctx.fillRect(px + 23, py + 24, 2, 2); }
     } else if (type === 5) {
-      ctx.fillStyle = "#414545"; ctx.fillRect(px, py, TILE, TILE);
-      ctx.fillStyle = "#d8c78e"; ctx.fillRect(px + 4, py + 15, 10, 2); ctx.fillRect(px + 21, py + 15, 7, 2);
-    } else if (type === 3) {
-      ctx.fillStyle = "#292f28"; ctx.fillRect(px + 6, py + 8, 20, 20);
-      ctx.fillStyle = "#425746"; ctx.fillRect(px + 2, py + 4, 26, 20); ctx.fillStyle = "#58724b"; ctx.fillRect(px + 7, py + 1, 18, 12);
-    } else if (type === 6) {
-      ctx.fillStyle = "#40413c"; ctx.fillRect(px, py, TILE, TILE);
-      ctx.fillStyle = "#ded1a1"; ctx.fillRect(px + 2, py, 2, TILE); ctx.fillRect(px + 28, py, 2, TILE);
-      ctx.fillStyle = "#b8d588"; ctx.fillRect(px + 7, py + 10, 18, 12); ctx.fillStyle = "#17271e"; ctx.fillRect(px + 9, py + 12, 14, 8);
+      ctx.fillStyle = "#596063"; ctx.fillRect(px, py, TILE, TILE);
+      ctx.fillStyle = "#777d7c"; ctx.fillRect(px + 1, py + 1, TILE - 2, TILE - 2);
+      if (y >= 12 && y <= 14) { if (x % 2 === 0) { ctx.fillStyle = "#d1bd7d"; ctx.fillRect(px + 10, py + 15, 12, 2); } }
+      else if (x % 2 === 0) { ctx.fillStyle = "#d1bd7d"; ctx.fillRect(px + 15, py + 9, 2, 12); }
+    } else {
+      ctx.fillStyle = (x * 13 + y * 7) % 5 ? "#426443" : "#456846"; ctx.fillRect(px, py, TILE, TILE);
+      if ((x * 11 + y * 19) % 17 === 0) { ctx.fillStyle = "#93a45c"; ctx.fillRect(px + (x % 17), py + (y % 19), 2, 2); }
     }
   }
+
+  const strokeMap = (points, color, width) => {
+    ctx.beginPath();
+    points.forEach((point, i) => {
+      const x = point.x * TILE - camera.x, y = point.y * TILE - camera.y;
+      if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+    });
+    ctx.lineCap = "round"; ctx.lineJoin = "round"; ctx.strokeStyle = color; ctx.lineWidth = width; ctx.stroke();
+  };
+  ctx.beginPath();
+  park.boundary.forEach((point, i) => {
+    const x = point.x * TILE - camera.x, y = point.y * TILE - camera.y;
+    if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+  });
+  ctx.closePath(); ctx.strokeStyle = "#91a66c"; ctx.lineWidth = 4; ctx.stroke();
+  for (const trail of park.trails) {
+    strokeMap(trail, "#988d6d", 25);
+    strokeMap(trail, "#c5b58a", 17);
+    strokeMap(trail, "#d1c397", 2);
+  }
+  strokeMap(park.riverPath, "#224d57", TILE * 3.25);
+  strokeMap(park.riverPath, "#397985", TILE * 2.8);
+  strokeMap(park.riverPath, "#58a4ad", TILE * 2.35);
+  strokeMap(park.riverPath, "#83c4c1", 2);
+
+  for (const bridge of park.bridgeCenters) {
+    const x = (bridge.x + .5) * TILE - camera.x, y = bridge.y * TILE - camera.y;
+    ctx.fillStyle = "#483b2d"; ctx.fillRect(x - 18, y - 89, 36, 178);
+    ctx.fillStyle = "#9a7652"; ctx.fillRect(x - 15, y - 86, 30, 172);
+    for (let plank = -4; plank <= 4; plank++) {
+      ctx.fillStyle = plank % 2 ? "#c3a06b" : "#d0ad77"; ctx.fillRect(x - 13, y + plank * 18 - 3, 26, 6);
+    }
+    ctx.fillStyle = "#584431"; ctx.fillRect(x - 18, y - 88, 4, 176); ctx.fillRect(x + 14, y - 88, 4, 176);
+  }
+
+  for (const building of park.buildings) {
+    const x = building.x * TILE - camera.x, y = building.y * TILE - camera.y;
+    const w = building.w * TILE, h = building.h * TILE;
+    ctx.fillStyle = "#424541"; ctx.fillRect(x - 7, y + 8, w + 14, h + 8);
+    ctx.fillStyle = "#b8b4a9"; ctx.fillRect(x - 4, y - 4, w + 8, h + 12);
+    ctx.fillStyle = "#d3cec1"; ctx.fillRect(x, y, w, h);
+    ctx.fillStyle = "#8a897f"; ctx.fillRect(x + 8, y + 8, w - 16, 5);
+    ctx.fillStyle = "#555951"; ctx.font = "bold 11px system-ui"; ctx.textAlign = "center"; ctx.fillText(building.name, x + w / 2, y + h / 2);
+  }
+  const label = (text, cell, color = "#e6e6c6", angle = 0) => {
+    const x = (cell.x + .5) * TILE - camera.x, y = (cell.y + .5) * TILE - camera.y;
+    ctx.save(); ctx.translate(x, y); ctx.rotate(angle); ctx.font = "bold 12px system-ui"; ctx.textAlign = "center";
+    const width = ctx.measureText(text).width;
+    ctx.fillStyle = "#17211ddd"; ctx.fillRect(-width / 2 - 5, -12, width + 10, 19);
+    ctx.fillStyle = color; ctx.fillText(text, 0, 2); ctx.restore();
+  };
+  label("УЛИЦА КОЛОБАШКИНА", park.landmarks.kolobashkina);
+  label("р. ЧЕРТАНОВКА", park.landmarks.streamSign, "#a8e4df", -.12);
+  label("пикник № 5", park.landmarks.picnic5, "#e4d7aa");
+  label("пикник № 11", park.landmarks.picnic11, "#e4d7aa");
+  label("ПРОЛЕТАРСКИЙ ПРОСПЕКТ", { x: 58, y: 34 }, "#e5e4d8", -Math.PI / 2);
 }
 
 function drawTrees(park) {
@@ -266,6 +346,10 @@ function drawCharacter(entity, kind) {
     ctx.strokeStyle = "#efd38c"; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(x, y + 2, 19, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * clamp(entity.building.progress / 1.4, 0, 1)); ctx.stroke();
     ctx.fillStyle = "#f1d58f"; ctx.font = "bold 9px system-ui"; ctx.textAlign = "center"; ctx.fillText("СТРОИТ", x, y - 24);
   }
+  if (entity.questGiver) {
+    ctx.fillStyle = "#17211f"; ctx.fillRect(x - 9, y - 36, 18, 18);
+    ctx.fillStyle = "#f4d675"; ctx.font = "bold 15px system-ui"; ctx.textAlign = "center"; ctx.fillText("!", x, y - 22);
+  }
   if (entity.stun > 0) { ctx.fillStyle = "#eee3a4"; ctx.fillRect(x - 7, y - 27, 4, 4); ctx.fillRect(x + 5, y - 30, 4, 4); }
   ctx.globalAlpha = 1;
 }
@@ -274,12 +358,31 @@ function drawPickup() {
   const item = game.antidoteItem; if (item.taken) return;
   const x = item.x - camera.x, y = item.y - camera.y + Math.sin(game.elapsed * 3) * 2;
   ctx.fillStyle = "#21544e"; ctx.fillRect(x - 13, y - 13, 26, 26); ctx.fillStyle = "#8de4c7"; ctx.fillRect(x - 6, y - 8, 12, 19); ctx.fillStyle = "#d9ffe0"; ctx.fillRect(x - 4, y - 12, 8, 4); ctx.fillRect(x - 4, y, 8, 6);
+  ctx.fillStyle = "#d9ffe0"; ctx.font = "bold 9px system-ui"; ctx.textAlign = "center"; ctx.fillText("ПРОТИВОЯДИЕ", x, y + 25);
+}
+
+function drawQuestItem() {
+  const item = game.questItem; if (item.taken) return;
+  const x = item.x - camera.x, y = item.y - camera.y + Math.sin(game.elapsed * 2.6) * 3;
+  ctx.fillStyle = "#593d28"; ctx.fillRect(x - 14, y - 14, 28, 28);
+  ctx.fillStyle = "#d99542"; ctx.fillRect(x - 7, y - 8, 14, 19);
+  ctx.fillStyle = "#f4d675"; ctx.fillRect(x - 5, y - 13, 10, 5); ctx.fillRect(x - 4, y - 1, 8, 6);
+  ctx.fillStyle = "#392a26"; ctx.fillRect(x - 2, y - 9, 4, 7);
+  ctx.fillStyle = "#fff0b0"; ctx.font = "bold 9px system-ui"; ctx.textAlign = "center"; ctx.fillText("ФЛАКОН · № 11", x, y + 25);
 }
 
 function drawExitSign(park) {
   const x = (park.exit.x + .5) * TILE - camera.x, y = (park.exit.y - .9) * TILE - camera.y;
-  ctx.fillStyle = "#17251d"; ctx.fillRect(x - 62, y - 12, 124, 23);
-  ctx.fillStyle = "#d7ed9b"; ctx.font = "bold 12px system-ui"; ctx.textAlign = "center"; ctx.fillText("ПРОЛЕТАРСКИЙ ПРОСПЕКТ →", x, y + 4); ctx.textAlign = "left";
+  const message = park.exitUnlocked ? "ВЫХОД · ПРОЛЕТАРСКИЙ →" : "ЗАКРЫТО · ВЕРНИ ФЛАКОН";
+  ctx.fillStyle = "#17251d"; ctx.fillRect(x - 82, y - 12, 164, 23);
+  ctx.fillStyle = park.exitUnlocked ? "#d7ed9b" : "#f2d38b"; ctx.font = "bold 11px system-ui"; ctx.textAlign = "center"; ctx.fillText(message, x, y + 4); ctx.textAlign = "left";
+  if (!park.exitUnlocked) {
+    const gateX = 56.5 * TILE - camera.x, gateY = 19.5 * TILE - camera.y;
+    ctx.fillStyle = "#382d28"; ctx.fillRect(gateX - 7, gateY - 43, 14, 86);
+    ctx.fillStyle = "#a7794b"; ctx.fillRect(gateX - 5, gateY - 39, 4, 78); ctx.fillRect(gateX + 1, gateY - 39, 4, 78);
+    ctx.fillStyle = "#e2bc70"; ctx.fillRect(gateX - 12, gateY - 20, 24, 4); ctx.fillRect(gateX - 12, gateY + 16, 24, 4);
+    ctx.fillStyle = "#f4d675"; ctx.fillRect(gateX - 5, gateY - 7, 10, 13); ctx.fillStyle = "#593d28"; ctx.fillRect(gateX - 2, gateY - 3, 4, 6);
+  }
 }
 
 function render() {
@@ -288,7 +391,7 @@ function render() {
   const park = game.park;
   drawGround(park); drawTrees(park);
   for (const obstacle of park.obstacles) drawObstacle(obstacle);
-  drawExitSign(park); drawPickup();
+  drawExitSign(park); drawPickup(); drawQuestItem();
   for (const npc of game.npcs) drawCharacter(npc, npc.role);
   drawCharacter(game.player, "player");
   if (game.attack > 0) {

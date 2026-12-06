@@ -73,9 +73,19 @@ test("magic stuns the nearest NPC in front and cancels a pending build", () => {
 test("a fresh run restores health, time, and antidote and randomizes NPC starts", () => {
   const first = createRunState(() => .1);
   const other = createRunState(() => .9);
-  first.health = 1; first.time = 2; first.antidoteItem.taken = true;
+  first.health = 1; first.time = 2; first.antidoteItem.taken = true; first.questItem.taken = true; first.quest.stage = "complete";
   assert.equal(other.health, 3);
   assert.equal(other.time, 120);
   assert.equal(other.antidoteItem.taken, false);
+  assert.equal(other.npcs.length, 7);
+  assert.equal(other.npcs[0].id, 0);
+  assert.equal(other.npcs[0].questGiver, true);
+  assert.equal(other.park.exitUnlocked, false);
+  assert.equal(other.quest.stage, "available");
+  assert.equal(other.questItem.taken, false);
+  assert.equal(other.questItem.x, (other.park.landmarks.picnic11.x + .5) * 32);
+  assert.notEqual(other.questItem.x, other.antidoteItem.x, "quest elixir and antidote are distinct pickups");
+  assert.ok(other.npcs.slice(1).every(npc => [0, 1, 4].includes(other.park.terrain[Math.floor(npc.y / 32)][Math.floor(npc.x / 32)])));
+  assert.ok(other.npcs.every(npc => npc.questGiver || npc.route?.length > 1), "each roaming NPC starts with a reachable route");
   assert.notDeepEqual(other.npcs.map(npc => npc.x), first.npcs.map(npc => npc.x));
 });

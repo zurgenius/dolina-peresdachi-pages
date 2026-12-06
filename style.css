@@ -161,6 +161,18 @@ body {
   background:#d8ee8d;
   transition:width .1s
 }
+.quest-objective {
+  display:grid;
+  gap:4px;
+  padding-top:7px;
+  border-top:1px solid var(--line);
+  color:#e9e3c7;
+  font-size:10px;
+  line-height:1.35
+}
+.quest-objective .stat-label {
+  color:#d8ee8d
+}
 .quick-help {
   position:absolute;
   bottom:15px;
@@ -491,7 +503,7 @@ body {
   }
   .hud-right {
     right:9px;
-    width:40%
+    width:clamp(140px,40%,245px)
   }
   .stat-label {
     font-size:7px
@@ -503,6 +515,11 @@ body {
     font-size:11px
   }
   .potion-state {
+    font-size:8px
+  }
+  .quest-objective {
+    gap:3px;
+    padding-top:5px;
     font-size:8px
   }
   .quick-help {
