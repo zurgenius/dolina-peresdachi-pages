@@ -244,10 +244,10 @@ body {
   width:min(490px,58%);
   min-width:0;
   height:100%;
-  padding:clamp(14px,2.5vw,34px) clamp(20px,3vw,44px) 14px clamp(20px,2.5vw,36px);
+  padding:8px clamp(18px,2.5vw,36px) 6px clamp(18px,2.5vw,36px);
   display:flex;
   flex-direction:column;
-  justify-content:center;
+  justify-content:flex-start;
   background:linear-gradient(100deg,#151e1ff0,#151e1fdd 82%,#151e1fd9);
   border-left:1px solid #e7edce21;
   box-shadow:-24px 0 50px #07100c33
@@ -256,7 +256,7 @@ body {
   display:flex;
   justify-content:space-between;
   gap:10px;
-  margin:0 0 12px;
+  margin:0 0 9px;
   color:#a7b19e;
   font-size:9px;
   text-transform:uppercase;
@@ -278,8 +278,15 @@ body {
   color:#d8ee8d;
   font-weight:500
 }
+.intro-card .eyebrow {
+  margin-bottom:6px
+}
+.intro-card h1 {
+  font-size:clamp(30px,3vw,40px);
+  line-height:.9
+}
 .lede {
-  margin:10px 0 13px;
+  margin:6px 0 7px;
   color:#ccd3c5;
   font-size:13px;
   line-height:1.6
@@ -288,7 +295,7 @@ body {
   display:flex;
   gap:13px;
   align-items:flex-start;
-  padding:9px 0;
+  padding:5px 0;
   border-top:1px solid #ffffff18;
   border-bottom:1px solid #ffffff18
 }
@@ -299,21 +306,21 @@ body {
 .story p {
   margin:0;
   color:#aeb8ab;
-  font-size:10px;
-  line-height:1.65
+  font-size:9px;
+  line-height:1.45
 }
 .controls {
   display:flex;
   flex-wrap:wrap;
   gap:8px 13px;
-  padding:10px 0 9px
+  padding:5px 0 4px
 }
 .controls span {
   display:flex;
   align-items:center;
   gap:4px;
   color:#bdc6b9;
-  font-size:9px
+  font-size:8px
 }
 .controls b {
   padding:4px 6px;
@@ -328,7 +335,7 @@ body {
   align-items:center;
   justify-content:space-between;
   width:100%;
-  padding:13px 15px;
+  padding:8px 12px;
   border:0;
   border-radius:5px;
   background:#d8ee8d;
@@ -348,7 +355,8 @@ body {
   font-size:17px
 }
 .tiny-note {
-  margin:6px 0 0;
+  margin:0;
+  font-size:8px;
   color:#8c9a8e;
   font-size:9px;
   line-height:1.5
@@ -434,7 +442,7 @@ body {
     width:100%;
     min-width:0;
     height:auto;
-    padding:23px 24px 18px;
+    padding:12px 18px 10px;
     border-left:0;
     border-top:1px solid #e7edce21;
     background:linear-gradient(0deg,#151e1ff5,#151e1fdc 82%,transparent);
@@ -445,21 +453,21 @@ body {
     font-size:8px
   }
   .intro h1 {
-    font-size:clamp(36px,12vw,56px)
+    font-size:clamp(30px,8vw,42px)
   }
   .lede {
-    margin:10px 0 13px;
+    margin:6px 0 8px;
     font-size:11px
   }
   .story {
-    padding:9px 0
+    padding:6px 0
   }
   .story p {
     font-size:9px
   }
   .controls {
     gap:7px 10px;
-    padding:10px 0
+    padding:6px 0
   }
   .controls span {
     font-size:8px
@@ -468,7 +476,7 @@ body {
     padding:3px 5px
   }
   .primary-button {
-    padding:11px 13px
+    padding:8px 13px
   }
   .tiny-note {
     font-size:8px
