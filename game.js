@@ -347,6 +347,9 @@ function drawCharacter(entity, kind) {
     ctx.fillStyle = "#f1d58f"; ctx.font = "bold 9px system-ui"; ctx.textAlign = "center"; ctx.fillText("СТРОИТ", x, y - 24);
   }
   if (entity.questGiver) {
+    ctx.fillStyle = "#17211f"; ctx.fillRect(x - 31, y - 55, 62, 15);
+    ctx.strokeStyle = "#f4d675"; ctx.lineWidth = 1; ctx.strokeRect(x - 31.5, y - 55.5, 63, 16);
+    ctx.fillStyle = "#f4d675"; ctx.font = "bold 8px system-ui"; ctx.textAlign = "center"; ctx.fillText("СТАРОСТА", x, y - 45);
     ctx.fillStyle = "#17211f"; ctx.fillRect(x - 9, y - 36, 18, 18);
     ctx.fillStyle = "#f4d675"; ctx.font = "bold 15px system-ui"; ctx.textAlign = "center"; ctx.fillText("!", x, y - 22);
   }
