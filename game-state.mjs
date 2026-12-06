@@ -42,7 +42,7 @@ export function createRunState(random = Math.random) {
   const questItemCell = park.landmarks.picnic11, antidoteCell = park.landmarks.picnic5;
   park.activeGoal = giver;
   return syncQuestWorld({
-    state: "playing", elapsed: 0, time: 120, health: 3, invincible: 0, antidote: 0,
+    state: "playing", elapsed: 0, time: 300, health: 3, invincible: 0, antidote: 0,
     potionWait: randomBetween(random, 8, 12), warning: 0, potionEffect: 0, attack: 0, attackCooldown: 0,
     player, park, npcs,
     quest: { stage: "available", giverId: 0 },

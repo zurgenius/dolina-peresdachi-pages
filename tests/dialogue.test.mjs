@@ -75,7 +75,7 @@ test("a fresh run restores health, time, and antidote and randomizes NPC starts"
   const other = createRunState(() => .9);
   first.health = 1; first.time = 2; first.antidoteItem.taken = true; first.questItem.taken = true; first.quest.stage = "complete";
   assert.equal(other.health, 3);
-  assert.equal(other.time, 120);
+  assert.equal(other.time, 300);
   assert.equal(other.antidoteItem.taken, false);
   assert.equal(other.npcs.length, 7);
   assert.equal(other.npcs[0].id, 0);

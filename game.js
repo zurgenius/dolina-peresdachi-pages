@@ -1,6 +1,6 @@
 import { makeDialogue } from "./dialogue.mjs";
 import { createRunState, HEIGHT, syncQuestWorld, TILE, WIDTH, WORLD_HEIGHT, WORLD_WIDTH } from "./game-state.mjs";
-import { advanceBuilder, createPark, findPath, isWalkable, moveOnPark } from "./park.mjs";
+import { advanceBuilder, createPark, findPath, hasReachedExit, isWalkable, moveOnPark } from "./park.mjs";
 import { advancePotion, resolveOutcome, stunNearestNpc, takeDamage } from "./mechanics.mjs";
 import { advanceQuest } from "./quest.mjs";
 import { normalizeGameKey } from "./input.mjs";
@@ -176,8 +176,7 @@ function update(dt) {
   if (!item.taken && Math.hypot(item.x - player.x, item.y - player.y) < 24) {
     item.taken = true; game.antidote = 15; game.warning = 0; game.potionEffect = 0; ui.alert.hidden = true;
   }
-  const exit = game.park.exit;
-  const atExit = player.x > (exit.x + .38) * TILE && player.y > (exit.y - 2) * TILE && player.y < (exit.y + 3) * TILE;
+  const atExit = hasReachedExit(game.park, player);
   const outcome = resolveOutcome(game.health, game.time, atExit);
   if (outcome) finish(outcome === "win", outcome);
   camera.x = clamp(player.x - WIDTH * .46, 0, WORLD_WIDTH - WIDTH);
