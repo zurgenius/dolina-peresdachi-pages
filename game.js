@@ -1,10 +1,10 @@
 import { makeDialogue } from "./dialogue.mjs";
+import { createRunState, FLOOR, HEIGHT as H, WIDTH as W, WORLD } from "./game-state.mjs";
 import { advancePotion, resolveOutcome, shiftHorizontally, takeDamage } from "./mechanics.mjs";
 
 const canvas = document.querySelector("#game");
 const ctx = canvas.getContext("2d");
 const ui = Object.fromEntries(["hud", "intro", "ending", "start", "restart", "health", "timer", "potion", "progress", "alert", "speech", "speech-name", "speech-text", "end-kicker", "end-title", "end-copy"].map(id => [id, document.getElementById(id)]));
-const W = 960, H = 540, FLOOR = 432, WORLD = 2480;
 const keys = new Set();
 const rand = (min, max) => min + Math.random() * (max - min);
 const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
@@ -13,20 +13,7 @@ const overlaps = (a, b) => a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h
 
 let game, camera = 0, lastTime = 0, foliage = [];
 function reset() {
-  game = {
-    state: "playing", elapsed: 0, time: 120, health: 3, invincible: 0, antidote: 0,
-    potionWait: rand(8, 12), warning: 0, potionEffect: 0, attack: 0, sparks: [],
-    player: { x: 60, y: FLOOR - 54, w: 30, h: 54, vx: 0, vy: 0, facing: 1, grounded: true, walk: 0 },
-    platforms: [box(550, 350, 190, 18), box(1165, 370, 150, 18), box(1795, 345, 180, 18)],
-    blocks: [box(410, FLOOR - 58, 56, 58), box(756, FLOOR - 42, 48, 42), box(868, FLOOR - 40, 82, 40), box(1400, FLOOR - 66, 58, 66), box(1680, FLOOR - 48, 48, 48), box(1980, FLOOR - 50, 70, 50)],
-    hazards: [box(748, FLOOR - 20, 62, 20), box(1205, FLOOR - 20, 60, 20), box(1745, FLOOR - 20, 66, 20)],
-    antidoteItem: { x: 1040, y: FLOOR - 25, taken: false },
-    exit: box(2380, FLOOR - 91, 54, 91),
-    npcs: [
-      { role: "alchemist", x: 620 + rand(0, 70), y: FLOOR - 50, w: 34, h: 50, min: 500, max: 820, vx: rand(.35, .85) * (Math.random() < .5 ? -1 : 1), stun: 0, speechWait: rand(0, 1), previous: "", flash: 0 },
-      { role: "spirit", x: 1630 + rand(0, 80), y: FLOOR - 55, w: 38, h: 55, min: 1510, max: 1870, vx: rand(.35, .8) * (Math.random() < .5 ? -1 : 1), stun: 0, speechWait: rand(0, 1), previous: "", flash: 0 }
-    ]
-  };
+  game = createRunState();
   camera = 0;
   ui.intro.hidden = true; ui.ending.hidden = true; ui.hud.hidden = false; ui.alert.hidden = true; ui.speech.hidden = true;
   updateHud();

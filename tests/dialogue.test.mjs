@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { makeDialogue, dialogueRoles, dialogueEvents } from "../dialogue.mjs";
+import { createRunState } from "../game-state.mjs";
 import { advancePotion, resolveOutcome, shiftHorizontally, takeDamage } from "../mechanics.mjs";
 
 function randomFrom(seed) {
@@ -22,6 +23,19 @@ test("each NPC has varied, event-specific dialogue for 20 repetitions", () => {
 test("unknown dialogue never interrupts the game", () => {
   assert.equal(makeDialogue("unknown", "meet"), null);
   assert.equal(makeDialogue("alchemist", "unknown"), null);
+});
+
+test("a fresh run restores the level state and rolls new NPC positions", () => {
+  const first = createRunState(() => 0);
+  first.health = 1;
+  first.time = 2;
+  first.antidoteItem.taken = true;
+  const restarted = createRunState(() => .99);
+  assert.equal(restarted.health, 3);
+  assert.equal(restarted.time, 120);
+  assert.equal(restarted.antidoteItem.taken, false);
+  assert.equal(restarted.player.x, 60);
+  assert.notDeepEqual(restarted.npcs.map(npc => npc.x), first.npcs.map(npc => npc.x));
 });
 
 test("repeating a line rolls a different combination", () => {
